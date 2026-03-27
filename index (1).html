@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Windows-Style Desktop</title>
+  <style>
+    :root {
+      --taskbar-height: 56px;
+      --taskbar-bg: rgba(255, 255, 255, 0.98);
+      --desktop-icon-size: 52px;
+      --taskbar-icon-size: 31px;
+      --window-radius: 10px;
+      --window-border: #cfd6e2;
+      --titlebar-bg: #ebf1fa;
+      --titlebar-active: #d9e6ff;
+      --window-shadow: 0 14px 32px rgba(0, 0, 0, 0.3);
+      --font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: var(--font-family);
+      user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      position: relative;
+      color: #202b3e;
+      background: url("wallpaper.jpeg") center center / cover no-repeat;
+    }
+
+    .desktop {
+      position: absolute;
+      inset: 0;
+      padding: 16px;
+      pointer-events: none;
+    }
+
+    .desktop-icons {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      pointer-events: auto;
+    }
+
+    .desktop-icon {
+      width: 86px;
+      border-radius: 8px;
+      text-align: center;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+      cursor: pointer;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .desktop-icon-visual {
+      width: var(--desktop-icon-size);
+      height: var(--desktop-icon-size);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      background: rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .desktop-icon-visual img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .desktop-icon-label {
+      font-size: 12px;
+      line-height: 1.15;
+    }
+
+    .notepad-mark {
+      width: 100%;
+      height: 100%;
+      background: #f2f6ff;
+      color: #304466;
+      font-size: 26px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .windows-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .window {
+      position: absolute;
+      display: none;
+      pointer-events: auto;
+      overflow: hidden;
+      border-radius: var(--window-radius);
+      border: 1px solid var(--window-border);
+      box-shadow: var(--window-shadow);
+      background: #ffffff;
+      width: 560px;
+      height: 370px;
+      min-width: 320px;
+      min-height: 220px;
+    }
+
+    .window.browser {
+      width: 780px;
+      height: 510px;
+    }
+
+    .window.calculator {
+      width: 334px;
+      height: 470px;
+      min-width: 280px;
+      min-height: 360px;
+      resize: both;
+    }
+
+    .window.notepad {
+      width: 540px;
+      height: 400px;
+    }
+
+    .window.recycle {
+      width: 430px;
+      height: 250px;
+    }
+
+    .window.active .titlebar {
+      background: var(--titlebar-active);
+    }
+
+    .titlebar {
+      height: 36px;
+      border-bottom: 1px solid #d8e1ef;
+      background: var(--titlebar-bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 0 12px;
+      cursor: grab;
+    }
+
+    .window.dragging .titlebar {
+      cursor: grabbing;
+    }
+
+    .window-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #2b3954;
+    }
+
+    .close-btn {
+      width: 30px;
+      height: 24px;
+      border: none;
+      border-radius: 5px;
+      background: #e46262;
+      color: #ffffff;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .close-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .window-content {
+      width: 100%;
+      height: calc(100% - 36px);
+      padding: 12px;
+      overflow: auto;
+      user-select: text;
+    }
+
+    .taskbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--taskbar-height);
+      z-index: 5000;
+      border-top: 1px solid rgba(25, 35, 56, 0.08);
+      background: var(--taskbar-bg);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 -5px 16px rgba(24, 34, 56, 0.12);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+    }
+
+    .taskbar-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      z-index: 1;
+    }
+
+    .tiny-rect {
+      width: 14px;
+      height: 6px;
+      border-radius: 3px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(25, 35, 56, 0.08);
+    }
+
+    .tiny-rect.grey {
+      background: #99a0ad;
+    }
+
+    .tiny-rect.yellow {
+      background: #f4c544;
+    }
+
+    .tiny-rect.green {
+      background: #38c878;
+    }
+
+    .taskbar-center {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: max-content;
+    }
+
+    .taskbar-btn {
+      width: 42px;
+      height: 40px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.18s ease;
+      outline: none;
+    }
+
+    .taskbar-btn:hover {
+      background: rgba(41, 57, 87, 0.1);
+    }
+
+    .taskbar-btn img {
+      width: var(--taskbar-icon-size);
+      height: var(--taskbar-icon-size);
+      border-radius: 6px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .start-menu {
+      position: fixed;
+      left: 10px;
+      bottom: calc(var(--taskbar-height) + 8px);
+      width: 470px;
+      min-height: 330px;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--window-shadow);
+      z-index: 6000;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: none;
+      background:
+        linear-gradient(135deg, rgba(29, 38, 58, 0.9), rgba(18, 24, 37, 0.94)),
+        url("startopen.png") center center / cover no-repeat;
+    }
+
+    .start-inner {
+      width: 100%;
+      min-height: 330px;
+      display: flex;
+      background: rgba(0, 0, 0, 0.28);
+    }
+
+    .start-left {
+      width: 145px;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .start-title {
+      color: #ecf1fa;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      padding-left: 2px;
+    }
+
+    .start-left-item {
+      border: none;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4f7fd;
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .start-left-item:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .start-right {
+      flex: 1;
+      padding: 14px;
+      color: #f5f8ff;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .start-subtitle {
+      font-size: 13px;
+      opacity: 0.92;
+    }
+
+    .start-app-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .start-app {
+      width: calc(50% - 5px);
+      min-height: 64px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      text-align: left;
+      font-size: 12px;
+    }
+
+    .start-app:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .start-app img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .explorer-layout {
+      height: 100%;
+      display: flex;
+      gap: 12px;
+    }
+
+    .explorer-sidebar {
+      width: 170px;
+      border-right: 1px solid #dde4f0;
+      padding-right: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .folder-btn {
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #edf2fa;
+      padding: 8px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .folder-btn.active {
+      background: #dce8ff;
+      font-weight: 600;
+    }
+
+    .folder-btn img {
+      width: 20px;
+      height: 20px;
+      object-fit: cover;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .explorer-view {
+      flex: 1;
+      border-radius: 10px;
+      border: 1px solid #d9e1ed;
+      background: #ffffff;
+      padding: 12px;
+      color: #32425c;
+    }
+
+    .dummy-files {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+    }
+
+    .dummy-files span {
+      padding: 6px 8px;
+      border: 1px solid #e2e9f4;
+      border-radius: 6px;
+      background: #f8faff;
+    }
+
+    .settings-page {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .settings-hero {
+      width: 100%;
+      min-height: 120px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #dae2ef;
+      position: relative;
+      background: #f6f9ff;
+    }
+
+    .settings-hero img {
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+      display: block;
+      opacity: 0.95;
+    }
+
+    .settings-hero-label {
+      position: absolute;
+      left: 12px;
+      bottom: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #243956;
+      text-shadow: 0 1px 1px rgba(255, 255, 255, 0.8);
+    }
+
+    .settings-card {
+      border: 1px solid #e2e8f2;
+      border-radius: 10px;
+      background: #fbfdff;
+      padding: 12px;
+    }
+
+    .settings-card h3 {
+      font-size: 14px;
+      margin-bottom: 10px;
+      color: #2d3d59;
+    }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid #edf1f7;
+      padding: 8px 0;
+      font-size: 13px;
+    }
+
+    .settings-row:first-of-type {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .settings-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .settings-slider {
+      width: 160px;
+      cursor: pointer;
+    }
+
+    .settings-select {
+      border: 1px solid #cad4e3;
+      border-radius: 6px;
+      padding: 5px 8px;
+      background: #ffffff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .settings-value {
+      color: #41516e;
+      font-weight: 600;
+      min-width: 52px;
+      text-align: right;
+    }
+
+    .bluetooth-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #41516e;
+      font-weight: 600;
+    }
+
+    .bluetooth-status img {
+      width: 18px;
+      height: 18px;
+      object-fit: cover;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .browser-shell {
+      height: 100%;
+      border: 1px solid #d4dceb;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      position: relative;
+    }
+
+    .browser-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: url("bing.jpeg") center center / cover no-repeat;
+      opacity: 0.12;
+      pointer-events: none;
+    }
+
+    .browser-topbar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-bottom: 1px solid #dce4f0;
+      background: rgba(247, 250, 255, 0.94);
+    }
+
+    .browser-pill {
+      width: 28px;
+      height: 28px;
+      border: 1px solid #d2dbea;
+      border-radius: 50%;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #4b5d7d;
+    }
+
+    .browser-address {
+      flex: 1;
+      border: 1px solid #cfd8e7;
+      border-radius: 16px;
+      padding: 7px 11px;
+      font-size: 13px;
+      user-select: text;
+      background: #ffffff;
+    }
+
+    .browser-go {
+      border: none;
+      border-radius: 16px;
+      padding: 7px 13px;
+      background: #2f79ff;
+      color: #ffffff;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .browser-frame {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      flex: 1;
+      border: none;
+      background: #ffffff;
+    }
+
+    .calc-display {
+      width: 100%;
+      height: 62px;
+      border-radius: 8px;
+      border: 1px solid #d3dbe9;
+      background: #ffffff;
+      margin-bottom: 12px;
+      padding: 10px;
+      text-align: right;
+      font-size: 28px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .calc-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .calc-btn {
+      flex: 1 0 calc(25% - 8px);
+      height: 48px;
+      border: none;
+      border-radius: 8px;
+      background: #ecf2fb;
+      cursor: pointer;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .calc-btn.operator {
+      background: #dce8ff;
+    }
+
+    .calc-btn.equals {
+      background: #3f81ff;
+      color: #ffffff;
+      flex-basis: 100%;
+    }
+
+    .notepad-area {
+      width: 100%;
+      height: 100%;
+      border: 1px solid #cfd8e6;
+      border-radius: 8px;
+      resize: none;
+      outline: none;
+      padding: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      user-select: text;
+    }
+
+    .recycle-message {
+      margin-top: 8px;
+      font-size: 15px;
+      color: #4b5971;
+    }
+
+    @media (max-width: 920px) {
+      .window {
+        width: 92vw;
+        left: 4vw !important;
+      }
+
+      .window.browser {
+        width: 94vw;
+      }
+
+      .start-menu {
+        width: 94vw;
+        left: 3vw;
+      }
+
+      .taskbar-center {
+        gap: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="desktop">
+    <div class="desktop-icons">
+      <div class="desktop-icon" data-open="explorer-window">
+        <div class="desktop-icon-visual">
+          <img src="fileexplorer.jpeg" alt="File Explorer" />
+        </div>
+        <div class="desktop-icon-label">File Explorer</div>
+      </div>
+
+      <div class="desktop-icon" data-open="notepad-window">
+        <div class="desktop-icon-visual">
+          <img src="notepad.png" alt="Notepad" />
+        </div>
+        <div class="desktop-icon-label">Notepad</div>
+      </div>
+
+      <div class="desktop-icon" data-open="settings-window">
+        <div class="desktop-icon-visual">
+          <img src="settings.png" alt="Settings" />
+        </div>
+        <div class="desktop-icon-label">Settings</div>
+      </div>
+
+      <div class="desktop-icon" data-open="recycle-window">
+        <div class="desktop-icon-visual">
+          <img src="recyclebin.jpeg" alt="Recycle Bin" />
+        </div>
+        <div class="desktop-icon-label">Recycle Bin</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="windows-layer">
+    <div class="window explorer" id="explorer-window" style="left: 80px; top: 90px;">
+      <div class="titlebar">
+        <div class="window-title">File Explorer</div>
+        <button class="close-btn" data-close="explorer-window">X</button>
+      </div>
+      <div class="window-content">
+        <div class="explorer-layout">
+          <div class="explorer-sidebar">
+            <button class="folder-btn active" data-folder="Documents">
+              <img src="documents.png" alt="Documents" />
+              <span>Documents</span>
+            </button>
+            <button class="folder-btn" data-folder="Downloads">
+              <img src="documents.png" alt="Downloads" />
+              <span>Downloads</span>
+            </button>
+            <button class="folder-btn" data-folder="Pictures">
+              <img src="documents.png" alt="Pictures" />
+              <span>Pictures</span>
+            </button>
+          </div>
+
+          <div class="explorer-view" id="explorer-view">
+            <strong>Documents</strong>
+            <div class="dummy-files">
+              <span>resume.docx</span>
+              <span>project-notes.txt</span>
+              <span>budget.xlsx</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="window settings" id="settings-window" style="left: 180px; top: 120px;">
+      <div class="titlebar">
+        <div class="window-title">Settings</div>
+        <button class="close-btn" data-close="settings-window">X</button>
+      </div>
+      <div class="window-content">
+        <div class="settings-page">
+          <div class="settings-hero">
+            <img src="display.jpeg" alt="Display" />
+            <div class="settings-hero-label">System Display</div>
+          </div>
+
+          <div class="settings-card">
+            <h3>System > Display</h3>
+
+            <div class="settings-row">
+              <span>Brightness</span>
+              <div class="settings-controls">
+                <input class="settings-slider" id="brightness-slider" type="range" min="0" max="100" value="75" />
+                <span class="settings-value" id="brightness-value">75%</span>
+              </div>
+            </div>
+
+            <div class="settings-row">
+              <span>Resolution</span>
+              <select class="settings-select" id="resolution-select">
+                <option>1920 x 1080</option>
+                <option>1680 x 1050</option>
+                <option>1366 x 768</option>
+              </select>
+            </div>
+
+            <div class="settings-row">
+              <span>Scale</span>
+              <select class="settings-select" id="scale-select">
+                <option>100%</option>
+                <option selected>125%</option>
+                <option>150%</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Bluetooth &amp; Devices</h3>
+            <div class="settings-row">
+              <span>Status</span>
+              <span class="bluetooth-status">
+                <img src="bluetooth.jpeg" alt="Bluetooth" />
+                <span>No devices connected</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="window browser" id="browser-window" style="left: 220px; top: 68px;">
+      <div class="titlebar">
+        <div class="window-title">Web Browser</div>
+        <button class="close-btn" data-close="browser-window">X</button>
+      </div>
+      <div class="window-content">
+        <div class="browser-shell">
+          <div class="browser-topbar">
+            <div class="browser-pill">&lt;</div>
+            <div class="browser-pill">&gt;</div>
+            <input class="browser-address" id="browser-address" value="https://www.bing.com" />
+            <button class="browser-go" id="browser-go">Go</button>
+          </div>
+          <iframe class="browser-frame" id="browser-frame" src="https://www.bing.com" title="Browser"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <div class="window calculator" id="calculator-window" style="left: 260px; top: 168px;">
+      <div class="titlebar">
+        <div class="window-title">Calculator</div>
+        <button class="close-btn" data-close="calculator-window">X</button>
+      </div>
+      <div class="window-content">
+        <div class="calc-display" id="calc-display">0</div>
+        <div class="calc-grid">
+          <button class="calc-btn" data-calc="7">7</button>
+          <button class="calc-btn" data-calc="8">8</button>
+          <button class="calc-btn" data-calc="9">9</button>
+          <button class="calc-btn operator" data-calc="/">/</button>
+
+          <button class="calc-btn" data-calc="4">4</button>
+          <button class="calc-btn" data-calc="5">5</button>
+          <button class="calc-btn" data-calc="6">6</button>
+          <button class="calc-btn operator" data-calc="*">*</button>
+
+          <button class="calc-btn" data-calc="1">1</button>
+          <button class="calc-btn" data-calc="2">2</button>
+          <button class="calc-btn" data-calc="3">3</button>
+          <button class="calc-btn operator" data-calc="-">-</button>
+
+          <button class="calc-btn" data-calc="0">0</button>
+          <button class="calc-btn" data-calc=".">.</button>
+          <button class="calc-btn" data-calc="C">C</button>
+          <button class="calc-btn operator" data-calc="+">+</button>
+
+          <button class="calc-btn equals" data-calc="=">=</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="window notepad" id="notepad-window" style="left: 130px; top: 180px;">
+      <div class="titlebar">
+        <div class="window-title">Notepad</div>
+        <button class="close-btn" data-close="notepad-window">X</button>
+      </div>
+      <div class="window-content" style="padding: 10px;">
+        <textarea class="notepad-area" placeholder="Type your notes here..."></textarea>
+      </div>
+    </div>
+
+    <div class="window recycle" id="recycle-window" style="left: 340px; top: 210px;">
+      <div class="titlebar">
+        <div class="window-title">Recycle Bin</div>
+        <button class="close-btn" data-close="recycle-window">X</button>
+      </div>
+      <div class="window-content">
+        <div class="recycle-message">Recycle Bin is empty</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="start-menu" id="start-menu">
+    <div class="start-inner">
+      <div class="start-left">
+        <div class="start-title">Start</div>
+        <button class="start-left-item" data-open="explorer-window">File Explorer</button>
+        <button class="start-left-item" data-open="settings-window">Settings</button>
+        <button class="start-left-item" data-open="calculator-window">Calculator</button>
+        <button class="start-left-item" type="button">Power</button>
+      </div>
+
+      <div class="start-right">
+        <div class="start-subtitle">Pinned Apps</div>
+        <div class="start-app-grid">
+          <button class="start-app" data-open="explorer-window">
+            <img src="fileexplorer.jpeg" alt="File Explorer" />
+            <span>File Explorer</span>
+          </button>
+
+          <button class="start-app" data-open="settings-window">
+            <img src="settings.png" alt="Settings" />
+            <span>Settings</span>
+          </button>
+
+          <button class="start-app" data-open="calculator-window">
+            <img src="calculator.png" alt="Calculator" />
+            <span>Calculator</span>
+          </button>
+
+          <button class="start-app" data-open="browser-window">
+            <img src="weblogo.png" alt="Browser" />
+            <span>Browser</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <div class="taskbar-left" aria-hidden="true">
+      <span class="tiny-rect grey"></span>
+      <span class="tiny-rect yellow"></span>
+      <span class="tiny-rect green"></span>
+    </div>
+
+    <div class="taskbar-center">
+      <button class="taskbar-btn" id="start-button" title="Start">
+        <img src="startbutton.png" alt="Start" />
+      </button>
+      <button class="taskbar-btn" data-open="explorer-window" title="File Explorer">
+        <img src="fileexplorer.jpeg" alt="File Explorer" />
+      </button>
+      <button class="taskbar-btn" data-open="browser-window" title="Browser">
+        <img src="weblogo.png" alt="Browser" />
+      </button>
+      <button class="taskbar-btn" data-open="settings-window" title="Settings">
+        <img src="settings.png" alt="Settings" />
+      </button>
+      <button class="taskbar-btn" data-open="calculator-window" title="Calculator">
+        <img src="calculator.png" alt="Calculator" />
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const windows = Array.from(document.querySelectorAll('.window'));
+      const openTriggers = Array.from(document.querySelectorAll('[data-open]'));
+      const closeButtons = Array.from(document.querySelectorAll('[data-close]'));
+      const startButton = document.getElementById('start-button');
+      const startMenu = document.getElementById('start-menu');
+
+      const zState = { value: 20 };
+
+      function bringToFront(win) {
+        zState.value += 1;
+        win.style.zIndex = String(zState.value);
+        windows.forEach((item) => item.classList.remove('active'));
+        win.classList.add('active');
+      }
+
+      function openWindow(windowId) {
+        const win = document.getElementById(windowId);
+        if (!win) return;
+        win.style.display = 'block';
+        bringToFront(win);
+      }
+
+      function closeWindow(windowId) {
+        const win = document.getElementById(windowId);
+        if (!win) return;
+        win.style.display = 'none';
+      }
+
+      openTriggers.forEach((trigger) => {
+        trigger.addEventListener('click', function () {
+          const target = trigger.getAttribute('data-open');
+          if (target) openWindow(target);
+          if (trigger !== startButton) {
+            startMenu.style.display = 'none';
+          }
+        });
+      });
+
+      closeButtons.forEach((button) => {
+        button.addEventListener('click', function (event) {
+          event.stopPropagation();
+          const target = button.getAttribute('data-close');
+          if (target) closeWindow(target);
+        });
+      });
+
+      startButton.addEventListener('click', function (event) {
+        event.stopPropagation();
+        startMenu.style.display = startMenu.style.display === 'block' ? 'none' : 'block';
+      });
+
+      document.addEventListener('click', function (event) {
+        if (!startMenu.contains(event.target) && !startButton.contains(event.target)) {
+          startMenu.style.display = 'none';
+        }
+      });
+
+      windows.forEach((win) => {
+        const titlebar = win.querySelector('.titlebar');
+        let dragging = false;
+        let startX = 0;
+        let startY = 0;
+        let startLeft = 0;
+        let startTop = 0;
+
+        win.addEventListener('mousedown', function () {
+          bringToFront(win);
+        });
+
+        titlebar.addEventListener('mousedown', function (event) {
+          if (event.target.closest('.close-btn')) return;
+
+          dragging = true;
+          win.classList.add('dragging');
+          bringToFront(win);
+
+          startX = event.clientX;
+          startY = event.clientY;
+          startLeft = win.offsetLeft;
+          startTop = win.offsetTop;
+
+          event.preventDefault();
+        });
+
+        document.addEventListener('mousemove', function (event) {
+          if (!dragging) return;
+
+          const dx = event.clientX - startX;
+          const dy = event.clientY - startY;
+
+          let nextLeft = startLeft + dx;
+          let nextTop = startTop + dy;
+
+          const maxLeft = Math.max(0, window.innerWidth - 160);
+          const maxTop = Math.max(0, window.innerHeight - 90);
+
+          nextLeft = Math.max(0, Math.min(nextLeft, maxLeft));
+          nextTop = Math.max(0, Math.min(nextTop, maxTop));
+
+          win.style.left = nextLeft + 'px';
+          win.style.top = nextTop + 'px';
+        });
+
+        document.addEventListener('mouseup', function () {
+          if (!dragging) return;
+          dragging = false;
+          win.classList.remove('dragging');
+        });
+      });
+
+      const folderData = {
+        Documents: ['resume.docx', 'project-notes.txt', 'budget.xlsx'],
+        Downloads: ['setup.exe', 'music.zip', 'screen-recording.mp4'],
+        Pictures: ['family.jpg', 'travel.png', 'wallpaper-copy.jpeg']
+      };
+
+      const folderButtons = Array.from(document.querySelectorAll('.folder-btn'));
+      const explorerView = document.getElementById('explorer-view');
+
+      function renderFolder(name) {
+        const files = folderData[name] || [];
+        const fileLines = files.map((file) => '<span>' + file + '</span>').join('');
+        explorerView.innerHTML = '<strong>' + name + '</strong><div class="dummy-files">' + fileLines + '</div>';
+      }
+
+      folderButtons.forEach((button) => {
+        button.addEventListener('click', function () {
+          const folderName = button.getAttribute('data-folder') || 'Documents';
+          folderButtons.forEach((item) => item.classList.remove('active'));
+          button.classList.add('active');
+          renderFolder(folderName);
+        });
+      });
+
+      const brightnessSlider = document.getElementById('brightness-slider');
+      const brightnessValue = document.getElementById('brightness-value');
+      brightnessSlider.addEventListener('input', function () {
+        brightnessValue.textContent = brightnessSlider.value + '%';
+      });
+
+      const calcDisplay = document.getElementById('calc-display');
+      const calcButtons = Array.from(document.querySelectorAll('[data-calc]'));
+      let expression = '';
+
+      function updateCalcView(value) {
+        calcDisplay.textContent = value || '0';
+      }
+
+      calcButtons.forEach((button) => {
+        button.addEventListener('click', function () {
+          const value = button.getAttribute('data-calc');
+          if (!value) return;
+
+          if (value === 'C') {
+            expression = '';
+            updateCalcView('0');
+            return;
+          }
+
+          if (value === '=') {
+            try {
+              const result = Function('return (' + expression + ')')();
+              expression = String(result);
+              updateCalcView(expression);
+            } catch (error) {
+              expression = '';
+              updateCalcView('Error');
+            }
+            return;
+          }
+
+          expression += value;
+          updateCalcView(expression);
+        });
+      });
+
+      const browserAddress = document.getElementById('browser-address');
+      const browserGo = document.getElementById('browser-go');
+      const browserFrame = document.getElementById('browser-frame');
+
+      function navigateBrowser() {
+        let url = browserAddress.value.trim();
+        if (!url) return;
+        if (!/^https?:\/\//i.test(url)) {
+          url = 'https://' + url;
+          browserAddress.value = url;
+        }
+        browserFrame.src = url;
+      }
+
+      browserGo.addEventListener('click', navigateBrowser);
+      browserAddress.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') navigateBrowser();
+      });
+    })();
+  </script>
+</body>
+</html>
